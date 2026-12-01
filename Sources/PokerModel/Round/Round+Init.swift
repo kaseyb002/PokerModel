@@ -111,6 +111,8 @@ extension Round {
     /// specify their buy-ins. If too few players can play, returns nil and ends competitive games.
     public static func nextRound(
         previous: inout Round,
+        variant: Variant? = nil,
+        blinds: Blinds? = nil,
         joiningPlayers: [Player] = [],
         cookedDeck: Deck? = nil
     ) throws -> Round? {
@@ -132,13 +134,14 @@ extension Round {
             let smallBlind: Player = fundedPlayers.removeLast()
             fundedPlayers.insert(smallBlind, at: 0)
         }
+        let nextVariant: Variant = variant ?? previous.variant
         let nextPlayers: [Player] = fundedPlayers + joiningPlayers
-        guard nextPlayers.count >= previous.variant.minPlayers else {
+        guard nextPlayers.count >= nextVariant.minPlayers else {
             previous.finishGameForShortTable()
             return nil
         }
         var next: Round = try .init(
-            variant: previous.variant, blinds: previous.blinds, ruleOptions: previous.ruleOptions,
+            variant: nextVariant, blinds: blinds ?? previous.blinds, ruleOptions: previous.ruleOptions,
             players: nextPlayers, cookedDeck: cookedDeck, gameProgress: previous.gameProgress
         )
         next.autoProgress = previous.autoProgress

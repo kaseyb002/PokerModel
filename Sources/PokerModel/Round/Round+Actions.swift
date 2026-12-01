@@ -101,7 +101,9 @@ extension Round {
         guard let cp: RoundPlayer = currentPlayer else {
             throw PokerError.noCurrentPlayer
         }
-        if cp.player.chipCount < max(maxOutstandingBet, blinds.bigBlind) {
+        if variant.bettingStructure == .fixedLimit, callAmountForCurrentPlayer > .zero {
+            try bet(amount: callAmountForCurrentPlayer)
+        } else if cp.player.chipCount < max(maxOutstandingBet, blinds.bigBlind) {
             try bet(amount: cp.player.chipCount)
         } else {
             try bet(amount: max(maxOutstandingBet, blinds.bigBlind) - cp.currentBet)
@@ -151,9 +153,20 @@ extension Round {
         guard discardIndices.count <= 5 else {
             throw PokerError.tooManyCardsDiscarded
         }
-        let sorted: [Int] = discardIndices.sorted(by: >)
-        for i in sorted { hand.remove(at: i) }
+        guard Set(discardIndices).count == discardIndices.count,
+              discardIndices.allSatisfy(hand.indices.contains) else {
+            throw PokerError.invalidAction
+        }
         let drawCount: Int = discardIndices.count
+        if drawState.deck.count < drawCount {
+            guard drawState.deck.count + (drawState.recyclableDiscards?.count ?? 0) >= drawCount else {
+                throw PokerError.drawNotAllowed
+            }
+            drawState.deck.insert(contentsOf: (drawState.recyclableDiscards ?? []).shuffled(), at: 0)
+            drawState.recyclableDiscards = nil
+        }
+        let discardedIDs: [CardID] = discardIndices.sorted(by: >).map { hand.remove(at: $0) }
+        drawState.recyclableDiscards = (drawState.recyclableDiscards ?? []) + discardedIDs
         let newCardIDs: [CardID] = Array(drawState.deck.suffix(drawCount))
         drawState.deck.removeLast(drawCount)
         hand.append(contentsOf: newCardIDs)
@@ -165,8 +178,7 @@ extension Round {
             drawState.drawComplete = true
             variantRound = .fiveCardDraw(drawState)
             street = .second
-            resetPlayersForNewStreet()
-            resetCurrentPlayerForNextStreet()
+            resumeAfterCardSelection()
         } else {
             let nextID: PlayerID = drawState.pendingDrawPlayerIDs[0]
             variantRound = .fiveCardDraw(drawState)
@@ -183,7 +195,7 @@ extension Round {
             throw PokerError.discardNotAllowed
         }
         guard var hand: [CardID] = pineState.holeCards[playerID],
-              cardIndex < hand.count else {
+              hand.indices.contains(cardIndex) else {
             throw PokerError.playerNotFound
         }
         let discardedID: CardID = hand.remove(at: cardIndex)
@@ -194,8 +206,7 @@ extension Round {
 
         if pineState.pendingDiscardPlayerIDs.isEmpty {
             variantRound = .pineapple(pineState)
-            resetPlayersForNewStreet()
-            resetCurrentPlayerForNextStreet()
+            resumeAfterCardSelection()
         } else {
             let nextID: PlayerID = pineState.pendingDiscardPlayerIDs[0]
             variantRound = .pineapple(pineState)

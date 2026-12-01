@@ -3,6 +3,7 @@ import Foundation
 public struct DrawState: Equatable, Codable, Sendable {
     public var playerCards: [PlayerID: [CardID]]
     public var deck: [CardID]
+    var recyclableDiscards: [CardID]?
     public var drawComplete: Bool
     public var pendingDrawPlayerIDs: [PlayerID]
 

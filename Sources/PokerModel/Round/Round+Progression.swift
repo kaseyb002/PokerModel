@@ -31,7 +31,7 @@ extension Round {
     }
 
     public mutating func progressStreetIfReady() {
-        guard isComplete == false, isReadyForNextStreet else { return }
+        guard case .waitingToProgressStreet = state, isReadyForNextStreet else { return }
         collectBets()
 
         let maxStreet: Int = variant.streetCount - 1
@@ -50,20 +50,35 @@ extension Round {
         street = nextStreet
         advanceVariantState()
 
+        switch state {
+        case .waitingForDraw, .waitingForDiscard:
+            return
+        default:
+            break
+        }
+
+        resumeBettingAfterStreetChange()
+    }
+
+    mutating func resumeAfterCardSelection() {
+        state = .waitingToProgressStreet
+        resumeBettingAfterStreetChange()
+    }
+
+    private mutating func resumeBettingAfterStreetChange() {
         if activePlayersNotAllIn.count <= 1 && activePlayers.count > 1 {
-            collectBets()
+            state = .waitingToProgressStreet
             if autoProgress {
-                if let finalStreet: Street = Street(rawValue: maxStreet), street < finalStreet {
+                if let finalStreet: Street = Street(rawValue: variant.streetCount - 1), street < finalStreet {
                     street = finalStreet
                     advanceVariantToFinal()
                 }
                 completeRound()
-                return
             }
+            return
         }
 
         resetPlayersForNewStreet()
-
         if variant.isStudVariant {
             resetCurrentPlayerForStudStreet()
         } else {

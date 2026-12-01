@@ -37,6 +37,25 @@ extension Round {
         return players[idx]
     }
 
+    /// Includes the player choosing cards during a draw or discard phase.
+    public var actingPlayerID: PlayerID? {
+        switch state {
+        case .waitingForDraw(let playerID), .waitingForDiscard(let playerID):
+            playerID
+        default:
+            currentPlayer?.player.id
+        }
+    }
+
+    public var callAmountForCurrentPlayer: Decimal {
+        guard let player: RoundPlayer = currentPlayer else { return .zero }
+        return min(maxOutstandingBet - player.currentBet, player.player.chipCount)
+    }
+
+    public var minimumWagerForCurrentPlayer: Decimal {
+        maxOutstandingBet == .zero ? minBetForCurrentPlayer : minRaiseForCurrentPlayer
+    }
+
     public var canCheck: Bool {
         guard let cp: RoundPlayer = currentPlayer else { return false }
         return cp.currentBet >= maxOutstandingBet
@@ -44,6 +63,11 @@ extension Round {
 
     public var minBetForCurrentPlayer: Decimal {
         guard let cp: RoundPlayer = currentPlayer else { return .zero }
+        if variant.bettingStructure == .fixedLimit {
+            return maxOutstandingBet == .zero
+                ? min(fixedLimitBetSize, cp.player.chipCount)
+                : callAmountForCurrentPlayer
+        }
         if cp.player.chipCount < blinds.bigBlind { return cp.player.chipCount }
         if maxOutstandingBet == .zero { return blinds.bigBlind }
         let amountToCall: Decimal = max(maxOutstandingBet, blinds.bigBlind) - cp.currentBet
@@ -53,6 +77,9 @@ extension Round {
 
     public var minRaiseForCurrentPlayer: Decimal {
         guard let cp: RoundPlayer = currentPlayer else { return .zero }
+        if variant.bettingStructure == .fixedLimit {
+            return min(maxOutstandingBet - cp.currentBet + fixedLimitBetSize, cp.player.chipCount)
+        }
         let prevRaise: Decimal = max(
             players.map { $0.currentBet }.sorted(by: >).first ?? .zero,
             blinds.bigBlind
@@ -67,13 +94,16 @@ extension Round {
         case .noLimit:
             return cp.player.chipCount
         case .fixedLimit:
-            let betSize: Decimal = street.rawValue >= 2 ? blinds.bigBlind : blinds.smallBlind
             let amountToCall: Decimal = maxOutstandingBet - cp.currentBet
-            return min(amountToCall + betSize, cp.player.chipCount)
+            return min(amountToCall + fixedLimitBetSize, cp.player.chipCount)
         case .potLimit:
             let potTotal: Decimal = totalPotAndBets + (maxOutstandingBet - cp.currentBet)
             return min(potTotal, cp.player.chipCount)
         }
+    }
+
+    private var fixedLimitBetSize: Decimal {
+        street.rawValue >= 2 ? blinds.bigBlind : blinds.smallBlind
     }
 
     public func playerIndex(byID playerID: PlayerID) -> Int? {

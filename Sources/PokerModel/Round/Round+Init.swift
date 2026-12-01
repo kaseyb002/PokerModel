@@ -6,8 +6,25 @@ extension Round {
         started: Date = .init(),
         variant: Variant,
         blinds: Blinds,
+        ruleOptions: RuleOptions = .init(),
         players: [Player],
         cookedDeck: Deck? = nil
+    ) throws {
+        try self.init(
+            id: id, started: started, variant: variant, blinds: blinds,
+            ruleOptions: ruleOptions, players: players, cookedDeck: cookedDeck, gameProgress: nil
+        )
+    }
+
+    private init(
+        id: String = UUID().uuidString,
+        started: Date = .init(),
+        variant: Variant,
+        blinds: Blinds,
+        ruleOptions: RuleOptions,
+        players: [Player],
+        cookedDeck: Deck?,
+        gameProgress: GameProgress?
     ) throws {
         guard players.count >= variant.minPlayers else {
             throw PokerError.insufficientPlayers
@@ -20,6 +37,8 @@ extension Round {
         self.started = started
         self.variant = variant
         self.blinds = blinds
+        self.ruleOptions = ruleOptions
+        self.gameProgress = try gameProgress ?? Self.initialGameProgress(ruleOptions: ruleOptions, players: players)
         self.players = players.map { RoundPlayer(player: $0) }
 
         var deck: Deck = cookedDeck ?? .init()
@@ -86,6 +105,44 @@ extension Round {
         }
 
         self.cardsMap = cardsMap
+    }
+
+    /// Closes the rebuy and banking window. Free Play can seat new players whose chip counts
+    /// specify their buy-ins. If too few players can play, returns nil and ends competitive games.
+    public static func nextRound(
+        previous: inout Round,
+        joiningPlayers: [Player] = [],
+        cookedDeck: Deck? = nil
+    ) throws -> Round? {
+        guard previous.isComplete else { throw PokerError.roundInProgress }
+        guard previous.gameOutcome == nil else { return nil }
+        if joiningPlayers.isEmpty == false {
+            guard previous.ruleOptions.metagame == .freePlay else { throw PokerError.invalidAction }
+            let seatedIDs: Set<PlayerID> = Set(previous.players.map(\.player.id))
+            guard joiningPlayers.allSatisfy({ seatedIDs.contains($0.id) == false }) else {
+                throw PokerError.invalidGameConfiguration
+            }
+        }
+
+        // Start at the seat after the old big blind, then place the new small blind first.
+        var fundedPlayers: [Player] = (previous.players.dropFirst(2) + previous.players.prefix(2))
+            .map(\.player)
+            .filter { $0.chipCount > .zero }
+        if fundedPlayers.isEmpty == false {
+            let smallBlind: Player = fundedPlayers.removeLast()
+            fundedPlayers.insert(smallBlind, at: 0)
+        }
+        let nextPlayers: [Player] = fundedPlayers + joiningPlayers
+        guard nextPlayers.count >= previous.variant.minPlayers else {
+            previous.finishGameForShortTable()
+            return nil
+        }
+        var next: Round = try .init(
+            variant: previous.variant, blinds: previous.blinds, ruleOptions: previous.ruleOptions,
+            players: nextPlayers, cookedDeck: cookedDeck, gameProgress: previous.gameProgress
+        )
+        next.autoProgress = previous.autoProgress
+        return next
     }
 
     // MARK: - Dealing Helpers

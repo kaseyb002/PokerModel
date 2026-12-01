@@ -6,6 +6,7 @@ extension Round {
         started: Date = .init(),
         variant: Variant = .noLimitHoldEm,
         blinds: Blinds = .init(25, 50),
+        ruleOptions: RuleOptions = .init(),
         players: [Player] = [
             .fake(id: "1", name: "Al", chipCount: 1500),
             .fake(id: "2", name: "Bob", chipCount: 1500),
@@ -16,7 +17,7 @@ extension Round {
     ) throws -> Round {
         try .init(
             id: id, started: started, variant: variant,
-            blinds: blinds, players: players, cookedDeck: cookedDeck
+            blinds: blinds, ruleOptions: ruleOptions, players: players, cookedDeck: cookedDeck
         )
     }
 
@@ -36,6 +37,36 @@ extension Round {
             if round.isComplete { break }
         }
         return round
+    }
+}
+
+extension RuleOptions {
+    public static func fake(metagame: Metagame = .fake(), rebuyLimit: Int = 1) -> Self {
+        .init(metagame: metagame, rebuyLimit: rebuyLimit)
+    }
+}
+
+extension RuleOptions.Metagame {
+    public static func fake() -> Self {
+        .firstTo(target: 3000)
+    }
+}
+
+extension Round.GameProgress {
+    public static func fake(playerIDs: [PlayerID] = ["1", "2"], startingStack: Decimal = 1500) -> Self {
+        .init(playerIDs: playerIDs, startingStack: startingStack)
+    }
+}
+
+extension Round.GameOutcome {
+    public static func fake(winnerID: PlayerID = "1", reason: Reason = .fake()) -> Self {
+        .init(winnerID: winnerID, reason: reason)
+    }
+}
+
+extension Round.GameOutcome.Reason {
+    public static func fake() -> Self {
+        .targetReached
     }
 }
 

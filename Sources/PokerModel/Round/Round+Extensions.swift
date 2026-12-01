@@ -99,8 +99,10 @@ extension Round {
     }
 
     public var isComplete: Bool {
-        if case .roundComplete = state { return true }
-        return false
+        switch state {
+        case .roundComplete, .gameComplete: true
+        default: false
+        }
     }
 
     var isReadyForNextStreet: Bool {

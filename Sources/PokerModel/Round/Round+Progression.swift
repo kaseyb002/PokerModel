@@ -3,6 +3,7 @@ import Foundation
 // MARK: - State Machine
 extension Round {
     public mutating func moveToNextState() {
+        guard isComplete == false else { return }
         guard activePlayers.count > 1 else {
             collectBets()
             completeRound()
@@ -24,13 +25,13 @@ extension Round {
         case .waitingToProgressStreet:
             if autoProgress { progressStreetIfReady() }
 
-        case .waitingForAnte, .waitingForDiscard, .waitingForDraw, .roundComplete:
+        case .waitingForAnte, .waitingForDiscard, .waitingForDraw, .roundComplete, .gameComplete:
             break
         }
     }
 
     public mutating func progressStreetIfReady() {
-        guard isReadyForNextStreet else { return }
+        guard isComplete == false, isReadyForNextStreet else { return }
         collectBets()
 
         let maxStreet: Int = variant.streetCount - 1

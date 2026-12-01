@@ -85,6 +85,8 @@ extension Round {
 
         state = .roundComplete
         ended = .init()
+        gameProgress?.completedHands += 1
+        checkForGameWinner()
     }
 
     private func evaluateWinners() -> [PotResult] {

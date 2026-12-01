@@ -6,6 +6,7 @@ public struct Round: Equatable, Codable, Sendable, Identifiable {
     public let started: Date
     public let variant: Variant
     public let blinds: Blinds
+    public let ruleOptions: RuleOptions
 
     // MARK: - Round Progression
     public internal(set) var state: State
@@ -13,6 +14,7 @@ public struct Round: Equatable, Codable, Sendable, Identifiable {
     public internal(set) var players: [RoundPlayer]
     public internal(set) var cardsMap: [CardID: Card]
     public internal(set) var variantRound: VariantRound
+    public internal(set) var gameProgress: GameProgress?
 
     // MARK: - Pots
     public internal(set) var pots: [Pot] = []
@@ -39,6 +41,7 @@ public struct Round: Equatable, Codable, Sendable, Identifiable {
         case waitingForDraw(playerID: PlayerID)
         case waitingToProgressStreet
         case roundComplete
+        case gameComplete(outcome: GameOutcome)
     }
 
     public enum Street: Int, Equatable, Codable, Sendable, Comparable {

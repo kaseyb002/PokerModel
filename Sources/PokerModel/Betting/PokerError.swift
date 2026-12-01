@@ -16,4 +16,9 @@ public enum PokerError: Error, Sendable {
     case tooManyCardsDiscarded
     case bringInAlreadyPosted
     case blindAlreadyPosted
+    case invalidGameConfiguration
+    case roundInProgress
+    case rebuyNotAllowed
+    case invalidBuyInAmount
+    case invalidBankAmount
 }

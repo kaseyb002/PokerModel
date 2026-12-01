@@ -48,8 +48,12 @@ extension Round {
     }
 
     public var callAmountForCurrentPlayer: Decimal {
-        guard let player: RoundPlayer = currentPlayer else { return .zero }
-        return min(maxOutstandingBet - player.currentBet, player.player.chipCount)
+        guard let player: RoundPlayer = currentPlayer,
+              player.currentBet < maxOutstandingBet else { return .zero }
+        let target: Decimal = variant.bettingStructure == .fixedLimit
+            ? maxOutstandingBet
+            : max(maxOutstandingBet, blinds.bigBlind)
+        return min(target - player.currentBet, player.player.chipCount)
     }
 
     public var minimumWagerForCurrentPlayer: Decimal {
@@ -63,16 +67,9 @@ extension Round {
 
     public var minBetForCurrentPlayer: Decimal {
         guard let cp: RoundPlayer = currentPlayer else { return .zero }
-        if variant.bettingStructure == .fixedLimit {
-            return maxOutstandingBet == .zero
-                ? min(fixedLimitBetSize, cp.player.chipCount)
-                : callAmountForCurrentPlayer
-        }
-        if cp.player.chipCount < blinds.bigBlind { return cp.player.chipCount }
-        if maxOutstandingBet == .zero { return blinds.bigBlind }
-        let amountToCall: Decimal = max(maxOutstandingBet, blinds.bigBlind) - cp.currentBet
-        if cp.player.chipCount < amountToCall { return cp.player.chipCount }
-        return amountToCall
+        guard maxOutstandingBet == .zero else { return callAmountForCurrentPlayer }
+        let openingBet: Decimal = variant.bettingStructure == .fixedLimit ? fixedLimitBetSize : blinds.bigBlind
+        return min(openingBet, cp.player.chipCount)
     }
 
     public var minRaiseForCurrentPlayer: Decimal {

@@ -51,6 +51,20 @@ func allVariantsCanCompleteWithManualStreetProgression(variant: Variant) throws 
     #expect(round.maxOutstandingBet == 3)
 }
 
+@Test func shortStackPaysOnlyTheAmountToCall() throws {
+    var round: Round = try .init(
+        variant: .noLimitHoldEm,
+        blinds: .init(10, 20),
+        players: [.fake(id: "short", chipCount: 25), .fake(id: "opponent", chipCount: 100)]
+    )
+    try round.postSmallBlind()
+    try round.postBigBlind()
+    #expect(round.callAmountForCurrentPlayer == 10)
+    try round.call()
+    #expect(round.roundPlayer(byID: "short")?.player.chipCount == 5)
+    #expect(round.roundPlayer(byID: "short")?.currentBet == 20)
+}
+
 private func makeRound(variant: Variant, playerCount: Int) throws -> Round {
     var round: Round = try .init(
         variant: variant,

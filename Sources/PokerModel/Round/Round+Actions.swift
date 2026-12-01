@@ -74,7 +74,7 @@ extension Round {
         guard isComplete == false else { throw PokerError.roundAlreadyComplete }
 
         let validBet: Decimal = min(maxBetForCurrentPlayer, amount).roundToClosestPenny
-        guard validBet >= minBetForCurrentPlayer else {
+        guard validBet > .zero, validBet >= minBetForCurrentPlayer else {
             throw PokerError.insufficientBet
         }
 
@@ -84,7 +84,7 @@ extension Round {
             }
         }
 
-        let didCall: Bool = amount == maxOutstandingBet - players[idx].currentBet
+        let didCall: Bool = validBet == callAmountForCurrentPlayer
         players[idx].currentBet += validBet
         players[idx].player.chipCount -= validBet
         players[idx].hasActedThisStreet = true
@@ -98,15 +98,11 @@ extension Round {
     }
 
     public mutating func call() throws {
-        guard let cp: RoundPlayer = currentPlayer else {
-            throw PokerError.noCurrentPlayer
-        }
-        if variant.bettingStructure == .fixedLimit, callAmountForCurrentPlayer > .zero {
-            try bet(amount: callAmountForCurrentPlayer)
-        } else if cp.player.chipCount < max(maxOutstandingBet, blinds.bigBlind) {
-            try bet(amount: cp.player.chipCount)
+        let amount: Decimal = callAmountForCurrentPlayer
+        if amount > .zero {
+            try bet(amount: amount)
         } else {
-            try bet(amount: max(maxOutstandingBet, blinds.bigBlind) - cp.currentBet)
+            try check()
         }
     }
 
